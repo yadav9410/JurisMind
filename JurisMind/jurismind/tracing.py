@@ -15,6 +15,8 @@ from __future__ import annotations
 import os
 from typing import Optional
 
+from jurismind import config
+
 
 class Tracer:
     def __init__(self, handler=None, client=None, error: str = ""):
@@ -59,11 +61,19 @@ def make_tracer(enabled: bool = True) -> Tracer:
     """Create a Tracer if Langfuse keys are configured; otherwise a disabled one."""
     if not enabled:
         return Tracer(error="Tracing switched off.")
-    if not (os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY")):
+    public_key = config.LANGFUSE_PUBLIC_KEY
+    secret_key = config.LANGFUSE_SECRET_KEY
+    if not (public_key and secret_key):
         return Tracer(error="Langfuse keys not set (LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY).")
-    host = os.getenv("LANGFUSE_HOST")                 # older name; newer SDKs read LANGFUSE_BASE_URL
-    if host and not os.getenv("LANGFUSE_BASE_URL"):
-        os.environ["LANGFUSE_BASE_URL"] = host
+
+    # Langfuse's SDK reads environment variables internally. Populate them from
+    # Streamlit secrets (or the local environment) without exposing them in the UI.
+    os.environ["LANGFUSE_PUBLIC_KEY"] = public_key
+    os.environ["LANGFUSE_SECRET_KEY"] = secret_key
+    base_url = config.LANGFUSE_BASE_URL or config.LANGFUSE_HOST or "https://cloud.langfuse.com"
+    if base_url:
+        os.environ["LANGFUSE_BASE_URL"] = base_url
+        os.environ.setdefault("LANGFUSE_HOST", base_url)
     try:
         from langfuse import get_client
         from langfuse.langchain import CallbackHandler

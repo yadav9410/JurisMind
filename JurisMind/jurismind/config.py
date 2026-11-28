@@ -1,9 +1,9 @@
 """Central configuration for JurisMind.
 
 Everything you might want to tune lives in this one file. Secrets (API keys) are NOT
-written here - they come from environment variables:
-  * locally:           a `.env` file (copy `.env.example`)
-  * Streamlit Cloud:   the "Secrets" panel (top-level keys become environment variables)
+written here - they are read from Streamlit secrets first, then environment variables:
+  * locally:           a `.env` file (copy `.env.example`) or `.streamlit/secrets.toml`
+  * Streamlit Cloud:   App settings → Secrets (TOML)
 """
 import os
 from pathlib import Path
@@ -11,6 +11,23 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 load_dotenv()  # reads .env if present; harmless if it is not
+
+
+def _setting(name: str, default: str = "") -> str:
+    """Read a Streamlit secret first, then fall back to the process environment.
+
+    Importing Streamlit lazily keeps the core package usable from CLI scripts and tests.
+    A missing local secrets.toml is normal, so all Streamlit secret lookup errors are
+    treated as an empty value rather than an application failure.
+    """
+    try:
+        import streamlit as st
+        value = st.secrets.get(name)
+        if value is not None and str(value).strip():
+            return str(value).strip()
+    except Exception:
+        pass
+    return os.getenv(name, default)
 
 
 def _int(name: str, default: int) -> int:
@@ -37,7 +54,7 @@ DEMO_FILE = ROOT / "examples" / "demo_result.json"  # optional saved example run
 # ----------------------------------------------------------------------------------
 COURTLISTENER_BASE_URL = "https://www.courtlistener.com/api/rest/v4"
 COURTLISTENER_SITE_URL = "https://www.courtlistener.com"
-COURTLISTENER_TOKEN = os.getenv("COURTLISTENER_TOKEN", "")
+COURTLISTENER_TOKEN = _setting("COURTLISTENER_TOKEN")
 
 # Official default limits for a free authenticated account (check your profile page; if
 # you have a membership or a bigger quota, raise these in .env).
@@ -57,7 +74,7 @@ JURISDICTION_COURTS: dict[str, list[str]] = {
 # ----------------------------------------------------------------------------------
 # Tavily (optional: searches official state-law websites for statute text)
 # ----------------------------------------------------------------------------------
-TAVILY_API_KEY = os.getenv("TAVILY_API_KEY", "")
+TAVILY_API_KEY = _setting("TAVILY_API_KEY")
 STATUTE_DOMAINS: dict[str, list[str]] = {
     "California": ["leginfo.legislature.ca.gov", "law.justia.com"],
     "New York": ["nysenate.gov", "law.justia.com"],
@@ -67,7 +84,14 @@ STATUTE_DOMAINS: dict[str, list[str]] = {
 # ----------------------------------------------------------------------------------
 # Groq (the LLM)
 # ----------------------------------------------------------------------------------
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_API_KEY = _setting("GROQ_API_KEY")
+
+# Optional observability credentials. Streamlit Cloud exposes these through st.secrets,
+# so tracing.py copies them into the environment only when initializing the SDK.
+LANGFUSE_PUBLIC_KEY = _setting("LANGFUSE_PUBLIC_KEY")
+LANGFUSE_SECRET_KEY = _setting("LANGFUSE_SECRET_KEY")
+LANGFUSE_BASE_URL = _setting("LANGFUSE_BASE_URL")
+LANGFUSE_HOST = _setting("LANGFUSE_HOST")
 # Confirm the exact IDs in your Groq console - model names change over time.
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")        # writer + critic (quality)
 GROQ_FAST_MODEL = os.getenv("GROQ_FAST_MODEL", "openai/gpt-oss-20b")  # planner + query writing

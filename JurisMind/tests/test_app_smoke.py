@@ -96,6 +96,11 @@ class AppSmokeTests(unittest.TestCase):
         self.assertIn("CourtListener", messages)
         self.assertIsNone(st.session_state["result"])
 
+    def test_api_key_inputs_and_sidebar_status_are_removed(self):
+        st = run_app()
+        st.text_input.assert_not_called()
+        st.subheader.assert_not_called()
+
     def test_successful_run_stores_result_and_counts_the_run(self):
         result = real_result()
 

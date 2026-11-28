@@ -31,7 +31,38 @@ from jurismind.ratelimit import make_courtlistener_limiter
 from jurismind.tools.courtlistener import CourtListenerError
 from jurismind.tracing import make_tracer
 
-st.set_page_config(page_title="JurisMind", page_icon="⚖️", layout="wide")
+st.set_page_config(page_title="JurisMind · Legal Research", page_icon="⚖️", layout="wide")
+
+# A restrained dark visual system: comfortable reading width, softer surfaces, and
+# consistent rounded controls. The app remains fully native Streamlit.
+st.markdown("""
+<style>
+  .stApp { background: radial-gradient(ellipse at 80% 0%, rgba(190, 64, 83, .10), transparent 34%), #111110; }
+  .block-container { max-width: 1460px; padding-top: 2rem; padding-bottom: 4rem; }
+  [data-testid="stSidebar"] { background: linear-gradient(180deg, #211f1e 0%, #191817 100%); border-right: 1px solid rgba(255,255,255,.08); }
+  [data-testid="stSidebar"] .block-container { padding-top: 1.5rem; }
+  h1, h2, h3 { letter-spacing: -.025em; }
+  .jm-eyebrow { color: #e6a1aa; font-size: .72rem; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; margin-bottom: .6rem; }
+  .jm-hero { display: flex; align-items: center; gap: 1rem; margin: .1rem 0 .65rem; }
+  .jm-brand-icon { display: grid; place-items: center; width: 3.55rem; height: 3.55rem; border-radius: 1.15rem; background: linear-gradient(145deg, rgba(224,79,97,.22), rgba(229,174,88,.16)); border: 1px solid rgba(238,164,145,.22); font-size: 2rem; }
+  .jm-brand-title { font-size: clamp(2.15rem, 4vw, 3rem); font-weight: 800; line-height: 1; letter-spacing: -.055em; color: #f5f1ec; }
+  .jm-subtitle { color: #aaa39e; font-size: .98rem; line-height: 1.65; max-width: 980px; margin: .4rem 0 1.2rem; }
+  .jm-feature { height: 100%; min-height: 92px; padding: .9rem 1rem; border: 1px solid rgba(255,255,255,.09); border-radius: 14px; background: linear-gradient(145deg, rgba(255,255,255,.045), rgba(255,255,255,.018)); }
+  .jm-feature-icon { font-size: 1.2rem; margin-bottom: .3rem; }
+  .jm-feature-title { color: #f2ece7; font-weight: 700; font-size: .9rem; }
+  .jm-feature-copy { color: #a9a29c; font-size: .77rem; line-height: 1.4; margin-top: .18rem; }
+  div[data-testid="stAlert"] { border-radius: 13px; border: 1px solid rgba(255,255,255,.09); }
+  div[data-testid="stTextArea"] textarea { border-radius: 11px; background: #242220; border-color: rgba(255,255,255,.13); line-height: 1.5; }
+  div[data-testid="stMultiSelect"] > div > div, div[data-testid="stSelectbox"] > div > div { border-radius: 11px; }
+  .stButton > button, .stDownloadButton > button, [data-testid="stLinkButton"] > a { border-radius: 10px; font-weight: 650; min-height: 2.65rem; transition: transform .15s ease, border-color .15s ease; }
+  .stButton > button:hover, .stDownloadButton > button:hover { transform: translateY(-1px); }
+  div[data-testid="stVerticalBlockBorderWrapper"] { border-radius: 16px; border-color: rgba(255,255,255,.10); background: rgba(255,255,255,.018); }
+  .stTabs [data-baseweb="tab-list"] { gap: .4rem; }
+  .stTabs [data-baseweb="tab"] { border-radius: 9px 9px 0 0; padding-left: 1rem; padding-right: 1rem; }
+  [data-testid="stMetric"] { padding: .85rem; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; background: rgba(255,255,255,.025); }
+  @media (max-width: 700px) { .block-container { padding-top: 1.1rem; } .jm-subtitle { font-size: .9rem; } }
+</style>
+""", unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------------
@@ -74,54 +105,52 @@ st.session_state.setdefault("result", None)
 st.session_state.setdefault("result_source", "")
 
 # ---------------------------------------------------------------------------------
-# sidebar: settings + status
+# sidebar: focused workflow settings (credentials are managed in Streamlit secrets)
 # ---------------------------------------------------------------------------------
 with st.sidebar:
+    st.markdown("<div class='jm-eyebrow'>WORKSPACE</div>", unsafe_allow_html=True)
     st.header("Settings")
+    st.caption("Tune the research and review workflow for your next run.")
+    st.divider()
     depths = list(config.RESEARCH_DEPTHS)
     depth_name = st.selectbox(
         "Research depth", depths, index=depths.index(config.DEFAULT_DEPTH),
-        help="More depth = more CourtListener calls. The free API allows only 5/minute, 50/hour, 125/day.")
+        help="More depth retrieves more case law and uses more CourtListener quota.")
     max_revisions = st.slider(
         "Max revisions", 0, 3, config.MAX_REVISIONS,
-        help="How many times the writer may rewrite after the verifier or critic finds problems.")
+        help="How many times the writer may revise after verification or quality feedback.")
     use_critic = st.toggle("Quality critic (LLM judge)", value=True,
                            help="Switch off for a faster, cheaper run. Citation verification always runs.")
-    use_tracing = st.toggle("Langfuse tracing", value=True)
-
-    with st.expander("Use your own API keys (optional)"):
-        user_groq = st.text_input("Groq API key", type="password")
-        user_cl = st.text_input("CourtListener token", type="password")
-        st.caption("Used for this session only; never stored. With both keys set, the demo run limit does not apply.")
-
-    groq_key = user_groq or config.GROQ_API_KEY
-    cl_token = user_cl or config.COURTLISTENER_TOKEN
-    own_keys = bool(user_groq and user_cl)
-
-    st.subheader("Status")
-    tick = lambda ok: "✅" if ok else "❌"
-    st.markdown(
-        f"{tick(groq_key)} Groq key  \n{tick(cl_token)} CourtListener token  \n"
-        f"{tick(os.getenv('LANGFUSE_PUBLIC_KEY') and os.getenv('LANGFUSE_SECRET_KEY'))} Langfuse tracing keys  \n"
-        f"{tick(config.TAVILY_API_KEY)} Tavily key (statute search, optional)")
-    if cl_token:
-        usage = {u["window"]: u for u in make_courtlistener_limiter(cl_token).usage()}
-        st.caption("CourtListener calls used: "
-                   f"{usage[60]['used']:.0f}/{usage[60]['limit']} this minute · "
-                   f"{usage[3600]['used']:.0f}/{usage[3600]['limit']} this hour · "
-                   f"{usage[86400]['used']:.0f}/{usage[86400]['limit']} today")
-    if not own_keys:
-        st.caption(f"Demo runs this session: {st.session_state.runs}/{config.MAX_RUNS_PER_SESSION}")
+    use_tracing = st.toggle("Langfuse tracing", value=True,
+                            help="Record agent steps and model calls in your Langfuse project.")
+    st.divider()
+    st.caption("Settings apply to the next run. API credentials are managed securely by the app owner.")
 
 # ---------------------------------------------------------------------------------
 # main page: the request form
 # ---------------------------------------------------------------------------------
-st.title("⚖️ JurisMind")
-st.caption("A multi-agent legal due-diligence memo writer. A planner splits the work by jurisdiction, researchers "
-           "retrieve case law in parallel, a writer drafts, and every citation is checked against CourtListener "
-           "before the memo is released.")
-st.info("Draft for attorney review. Not legal advice. v1 covers state appellate case law for California, "
-        "New York and Texas.", icon="⚠️")
+st.markdown("<div class='jm-eyebrow'>AI-POWERED LEGAL RESEARCH WORKFLOW</div>", unsafe_allow_html=True)
+st.markdown("""
+<div class="jm-hero">
+  <div class="jm-brand-icon">⚖️</div>
+  <div class="jm-brand-title">JurisMind</div>
+</div>
+<div class="jm-subtitle">A multi-agent legal due-diligence workspace. Research jurisdictions in parallel, draft from cited evidence, and run every citation through deterministic verification before the memo is released.</div>
+""", unsafe_allow_html=True)
+
+feat_a, feat_b, feat_c = st.columns(3)
+for column, icon, title, copy in [
+    (feat_a, "⇄", "Parallel research", "Jurisdiction-specific case law research in one run."),
+    (feat_b, "✓", "Code-based verification", "Citation checks that do not rely on another LLM."),
+    (feat_c, "⌕", "Auditable output", "Source-linked claims, review notes and memo exports."),
+]:
+    column.markdown(
+        f"<div class='jm-feature'><div class='jm-feature-icon'>{icon}</div>"
+        f"<div class='jm-feature-title'>{title}</div><div class='jm-feature-copy'>{copy}</div></div>",
+        unsafe_allow_html=True,
+    )
+
+st.info("Draft for attorney review · Not legal advice · v1 covers state appellate case law for California, New York and Texas.", icon="⚠️")
 
 with st.expander("How JurisMind works"):
     st.markdown(
@@ -135,15 +164,21 @@ with st.expander("How JurisMind works"):
         "6. If anything fails, the draft goes **back to the writer** (capped), then the final memo is assembled "
         "with a citation table and a claim-to-source audit trail. Every step is traced in Langfuse.")
 
-st.text_area("Matter / deal context", key="matter", height=110)
-st.multiselect("Jurisdictions", options=list(config.JURISDICTION_COURTS), key="jurisdictions")
-st.text_area("Legal issues to analyse", key="issues", height=90)
+with st.container(border=True):
+    st.markdown("### Start a due-diligence review")
+    st.caption("Describe the transaction, select the jurisdictions, and define the legal questions to investigate.")
+    st.text_area("Matter / deal context", key="matter", height=120,
+                 placeholder="Describe the transaction, parties, relevant agreements and business context...")
+    st.multiselect("Jurisdictions", options=list(config.JURISDICTION_COURTS), key="jurisdictions",
+                   help="Select one or more supported jurisdictions.")
+    st.text_area("Legal issues to analyse", key="issues", height=100,
+                 placeholder="What legal questions should the research team answer?")
 
-col_run, col_example, col_demo, _ = st.columns([1.2, 1, 1.3, 3])
-run_clicked = col_run.button("Run JurisMind", type="primary")
-col_example.button("Load example", on_click=load_example)
+col_run, col_example, col_demo, _ = st.columns([1.2, 1, 1.45, 3])
+run_clicked = col_run.button("Run JurisMind", type="primary", use_container_width=True)
+col_example.button("Load example", on_click=load_example, use_container_width=True)
 demo = load_demo()
-demo_clicked = col_demo.button("View saved example run") if demo else False
+demo_clicked = col_demo.button("View saved example run", use_container_width=True) if demo else False
 
 
 # ---------------------------------------------------------------------------------
@@ -159,13 +194,15 @@ def run_live() -> None:
         problems.append("Please describe the legal issues.")
     if not jurisdictions:
         problems.append("Pick at least one jurisdiction.")
+    groq_key = config.GROQ_API_KEY
+    cl_token = config.COURTLISTENER_TOKEN
     if not groq_key:
-        problems.append("No Groq API key is configured (add GROQ_API_KEY, or paste your own in the sidebar).")
+        problems.append("Groq is not configured. Add GROQ_API_KEY in your Streamlit app Secrets.")
     if not cl_token:
-        problems.append("No CourtListener token is configured (add COURTLISTENER_TOKEN, or paste your own).")
-    if not own_keys and st.session_state.runs >= config.MAX_RUNS_PER_SESSION:
-        problems.append("This demo is limited to a few live runs per session to protect free API quotas. "
-                        "View the saved example, or paste your own keys in the sidebar.")
+        problems.append("CourtListener is not configured. Add COURTLISTENER_TOKEN in your Streamlit app Secrets.")
+    if st.session_state.runs >= config.MAX_RUNS_PER_SESSION:
+        problems.append("This public demo is limited to a few live runs per browser session. "
+                        "View the saved example run or start a new session later.")
     if problems:
         for p in problems:
             st.error(p)
@@ -187,7 +224,7 @@ def run_live() -> None:
     try:
         with st.status("Running JurisMind… (a full run can take a few minutes on free API tiers)", expanded=True) as status:
             try:
-                deps, factory = build_dependencies(groq_key=user_groq or None, courtlistener_token=user_cl or None)
+                deps, factory = build_dependencies()
                 pipeline = JurisMindPipeline(deps, factory, make_tracer(enabled=use_tracing))
                 result = pipeline.run(
                     matter=matter, jurisdictions=jurisdictions, issues=issues, depth_name=depth_name,
