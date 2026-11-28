@@ -1,0 +1,13 @@
+# JurisMind dependencies. Python 3.11+ is required (3.12 recommended): Langfuse tracing of
+# LangGraph needs it. After everything works locally, run `pip freeze` and pin the versions of
+# these packages before deploying, so a future release cannot break your live app.
+streamlit>=1.40
+langgraph>=0.6
+langchain-core>=0.3
+langchain-groq>=0.3
+langfuse>=3.0
+chromadb>=1.0              # vector store. If it fails to install, delete this line: the app falls back to keyword search.
+python-docx>=1.1           # Word export
+requests>=2.31
+python-dotenv>=1.0
+pysqlite3-binary>=0.5; sys_platform == "linux"   # newer SQLite for Chroma on Streamlit Cloud (Linux only)
