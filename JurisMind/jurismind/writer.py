@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 from jurismind import config as settings
+from jurismind.audit import normalize_tags
 from jurismind.llm import PromptTooLarge
 from jurismind.sources import format_sources
 from jurismind.state import JurisMindState
@@ -20,7 +21,7 @@ WRITER_SYSTEM = """You are a senior associate drafting a legal due-diligence mem
 You may ONLY use the numbered SOURCES provided in the user message.
 
 HARD RULES
-1. Every sentence that states law (a holding, rule, test or statute) must end with source tags such as [E3] or [E3][E5]. Never invent a tag.
+1. Every sentence that states law (a holding, rule, test or statute) must end with source tags such as [E3] or [E3][E5]. Write tags with plain ASCII square brackets exactly like [E3]; never use 【 】 or any other bracket style. Never invent a tag.
 2. Cite a case exactly as its source line shows it: Case name, reporter citation (year), then the tag. If the source says "no reporter citation", cite it by case name and court only. Never write a citation that is not in SOURCES.
 3. Mention a statute or section number ONLY if it appears in the source text. Do not rely on your memory of the law.
 4. If the sources do not cover a point or a jurisdiction, write "No authority retrieved on this point." Do not guess.
@@ -69,7 +70,7 @@ def clean_markdown(text: str) -> str:
     text = re.sub(r"^\s*```(?:markdown|md)?\s*\n", "", text.strip(), flags=re.IGNORECASE)
     text = re.sub(r"\n```\s*$", "", text)
     text = re.sub(r"^# .+\n+", "", text)   # we add our own title and header block
-    return text.strip()
+    return normalize_tags(text).strip()    # 【E1】 -> [E1]
 
 
 def make_writer_node(llm):

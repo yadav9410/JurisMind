@@ -14,6 +14,14 @@ from jurismind.textutil import normalize_ws, shorten
 
 # matches [E3], [E3, E5], [E3][E5] (the second form is just two matches)
 TAG_RE = re.compile(r"\[(E\d+(?:\s*[,;]\s*E\d+)*)\]")
+# gpt-oss models like to write citations as 【E3】 (full-width brackets), sometimes with a "†L5-L9" suffix.
+# We rewrite every such variant to plain [E3] BEFORE doing anything else with the draft.
+_ODD_TAG_RE = re.compile(r"[\[【〔［]\s*(E\d+(?:\s*[,;，、]\s*E\d+)*)\s*(?:[†‡][^\]】〕］]*)?[\]】〕］]")
+
+
+def normalize_tags(text: str) -> str:
+    """Turn 【E1】, ［E1］, [E1†L3-L5], [E1; E2] ... into the standard form [E1] / [E1, E2]."""
+    return _ODD_TAG_RE.sub(lambda m: "[" + re.sub(r"\s*[;，、]\s*", ", ", m.group(1)) + "]", text or "")
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z\[\"(])")
 _SKIP_SECTIONS = {"question presented", "facts and assumptions"}  # these describe the deal, not the law
 
@@ -21,13 +29,13 @@ _SKIP_SECTIONS = {"question presented", "facts and assumptions"}  # these descri
 def extract_tags(text: str) -> list[str]:
     """All source labels used in `text`, in order, e.g. ['E1', 'E3', 'E1']."""
     labels: list[str] = []
-    for group in TAG_RE.findall(text or ""):
+    for group in TAG_RE.findall(normalize_tags(text)):
         labels.extend(re.findall(r"E\d+", group))
     return labels
 
 
 def strip_tags(text: str) -> str:
-    return normalize_ws(TAG_RE.sub("", text or ""))
+    return normalize_ws(TAG_RE.sub("", normalize_tags(text)))
 
 
 def _claim_units(draft: str, skip_deal_sections: bool = True) -> list[str]:
@@ -35,7 +43,7 @@ def _claim_units(draft: str, skip_deal_sections: bool = True) -> list[str]:
     Headings and table separators are ignored; table rows count as one unit each."""
     units: list[str] = []
     section = ""
-    for raw in (draft or "").splitlines():
+    for raw in normalize_tags(draft).splitlines():
         line = raw.strip()
         if not line:
             continue

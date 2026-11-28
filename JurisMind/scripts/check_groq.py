@@ -18,9 +18,12 @@ def main() -> None:
     for model_id in ids:
         if "gpt-oss" in model_id:
             print(f"  - {model_id}")
-    for name, model_id in (("GROQ_MODEL (writer, critic)", config.GROQ_MODEL),
-                           ("GROQ_FAST_MODEL (planner, queries)", config.GROQ_FAST_MODEL)):
-        print(f"{name}: {model_id} -> {'OK' if model_id in ids else 'NOT FOUND - fix it in .env'}")
+    print(f"GROQ_MODEL (writer, critic): {config.GROQ_MODEL} -> {'OK' if config.GROQ_MODEL in ids else 'NOT FOUND - fix it in .env'}")
+    if config.GROQ_FAST_MODEL:
+        print(f"GROQ_FAST_MODEL (planner, queries): {config.GROQ_FAST_MODEL} -> "
+              f"{'OK' if config.GROQ_FAST_MODEL in ids else 'NOT FOUND - fix it in .env'}")
+    else:
+        print("GROQ_FAST_MODEL not set: the planner and query writer use GROQ_MODEL too.")
 
     llm = LLMClient()
     for fast in (True, False):

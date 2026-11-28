@@ -64,6 +64,7 @@ class FakeCL:
         self.network_calls = 0
         self.cache_hits = 0
         self.lookups = 0
+        self.fetched = []         # opinion ids whose full text was downloaded
 
     def search_opinions(self, query, jurisdiction, courts=None, max_results=5, filed_after=None):
         self.network_calls += 1
@@ -71,6 +72,7 @@ class FakeCL:
 
     def get_opinion_text(self, opinion_id, max_chars=8000):
         self.network_calls += 1
+        self.fetched.append(opinion_id)
         return self.texts.get(opinion_id, "")[:max_chars]
 
     def lookup_citations(self, text):

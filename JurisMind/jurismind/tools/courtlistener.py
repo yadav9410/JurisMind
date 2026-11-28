@@ -143,12 +143,12 @@ class CourtListenerClient:
                     evidence_id=f"cl-{item.get('cluster_id')}",
                     jurisdiction=jurisdiction,
                     source_type="case",
-                    title=item.get("caseName") or item.get("case_name") or "Unknown case",
+                    title=strip_html(item.get("caseName") or item.get("case_name") or "") or "Unknown case",
                     url=config.COURTLISTENER_SITE_URL + (item.get("absolute_url") or ""),
                     text=text,
-                    citation=cites[0] if cites else None,
+                    citation=strip_html(cites[0]) if cites else None,
                     date_filed=item.get("dateFiled"),
-                    court=item.get("court"),
+                    court=strip_html(item.get("court") or "") or None,
                     opinion_id=(opinions[0].get("id") if opinions else None),
                 )
             )

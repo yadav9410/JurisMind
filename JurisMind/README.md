@@ -41,11 +41,9 @@ claim-to-source audit trail, so a partner can see which source produced which cl
 python -m venv .venv
 .venv\Scripts\Activate.ps1            # [source .venv/bin/activate]
 pip install -r requirements.txt
-copy .env.example .env                # [cp .env.example .env]   optional local CLI fallback
+copy .env.example .env                # [cp .env.example .env]   then fill in your keys
 ```
 
-For local Streamlit runs, you can instead copy `.streamlit/secrets.toml.example` to
-`.streamlit/secrets.toml` and fill in the keys. That real `secrets.toml` file is ignored by Git.
 Python **3.11+** is required (3.12 recommended).
 
 ### Keys you need
@@ -90,20 +88,19 @@ the public demo should show a **saved example run** (see Deployment) and limit l
    **"Save this run as the demo example"** in *Run details*, and commit `examples/demo_result.json`.
    The live app then shows a **"View saved example run"** button that costs no API quota.
 4. Push to GitHub. On share.streamlit.io choose **Create app** → your repo → branch `main` → main file `app.py`.
-5. Under **Advanced settings** choose Python 3.12. After deployment, open **App → Settings → Secrets** and paste the TOML below (you can also use `.streamlit/secrets.toml.example` as a template):
+5. Under **Advanced settings** choose Python 3.12 and paste your secrets (TOML):
    ```toml
-   GROQ_API_KEY = "gsk_..."
+   GROQ_API_KEY = "..."
    COURTLISTENER_TOKEN = "..."
-   LANGFUSE_PUBLIC_KEY = "pk-lf-..."
-   LANGFUSE_SECRET_KEY = "sk-lf-..."
+   LANGFUSE_PUBLIC_KEY = "..."
+   LANGFUSE_SECRET_KEY = "..."
    LANGFUSE_BASE_URL = "https://cloud.langfuse.com"
-   TAVILY_API_KEY = "" # optional
+   TAVILY_API_KEY = ""
    ```
-   The app reads credentials directly from `st.secrets`; no API-key fields are shown to visitors. Keep real keys out of GitHub. The `.streamlit/secrets.toml` path is ignored by `.gitignore`.
 6. Deploy. Free apps sleep when idle: open the link once before sharing it.
 
-Protections built into the app: one live run at a time across all visitors and a per-session live-run limit
-(`MAX_RUNS_PER_SESSION`, default 3). API credentials are managed centrally by the app owner through Streamlit Secrets.
+Protections built into the app: one live run at a time across all visitors, a per-session run limit
+(`MAX_RUNS_PER_SESSION`, default 3), and an optional sidebar field for visitors to use their own keys.
 
 ## Project structure
 

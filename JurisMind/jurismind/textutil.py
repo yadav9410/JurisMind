@@ -2,12 +2,15 @@
 import re
 
 _TAG_RE = re.compile(r"<[^>]+>")
+# Inline tags (highlighting, links, emphasis) sit INSIDE words and citations, e.g. "1 <mark>Cal</mark>. 1",
+# so they must disappear WITHOUT leaving a space. Block tags (<p>, <br>, <div>) become a space.
+_INLINE_TAG_RE = re.compile(r"</?(?:mark|em|strong|b|i|u|span|a|sup|sub)(?:\s[^>]*)?>", re.IGNORECASE)
 _WS_RE = re.compile(r"\s+")
 
 
 def strip_html(text: str) -> str:
     """Remove HTML tags and collapse whitespace. CourtListener returns HTML-ish text."""
-    return _WS_RE.sub(" ", _TAG_RE.sub(" ", text or "")).strip()
+    return _WS_RE.sub(" ", _TAG_RE.sub(" ", _INLINE_TAG_RE.sub("", text or ""))).strip()
 
 
 def normalize_ws(text: str) -> str:

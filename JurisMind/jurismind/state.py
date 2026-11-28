@@ -55,6 +55,7 @@ class ResearchTask:
     jurisdiction: str
     issues: list[str] = field(default_factory=list)
     focus: str = ""   # jurisdiction-specific angle, written by the planner
+    anchors: list[str] = field(default_factory=list)   # topic terms for the relevance gate
 
 
 class JurisMindState(TypedDict, total=False):

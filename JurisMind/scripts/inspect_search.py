@@ -16,10 +16,11 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--fulltext", action="store_true")
     parser.add_argument("--query", default='"section 16600" "restraint of trade"')
+    parser.add_argument("--court", default="cal calctapp", help='CourtListener court IDs, space separated, e.g. "ny nyappdiv"')
     args = parser.parse_args()
 
     client = CourtListenerClient()
-    params = {"q": args.query, "type": "o", "order_by": "score desc", "court": "cal calctapp"}
+    params = {"q": args.query, "type": "o", "order_by": "score desc", "court": args.court}
     if config.CL_HIGHLIGHT:
         params["highlight"] = config.CL_HIGHLIGHT
     payload = client._request("GET", "/search/", params=params)

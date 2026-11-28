@@ -83,9 +83,11 @@ def collect_node(state) -> dict:
         for e in trimmed[j]:
             sources.append(replace(e, label=f"E{len(sources) + 1}"))
     empty = [j for j in groups if not trimmed[j]]
+    statute_only = [j for j in groups if trimmed[j] and not any(e.source_type == "case" for e in trimmed[j])]
     summary = ", ".join(f"{j}: {len(trimmed[j])}" for j in groups)
     return {
         "sources": sources,
         "log": [f"Collect: {len(sources)} labelled source passage(s) ({summary})"],
-        "warnings": [f"No authority could be retrieved for {j}, so the memo cannot analyse it." for j in empty],
+        "warnings": [f"No authority could be retrieved for {j}, so the memo cannot analyse it." for j in empty]
+                    + [f"Only statutory text (no case law) was retrieved for {j}." for j in statute_only],
     }

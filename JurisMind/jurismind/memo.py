@@ -153,7 +153,18 @@ def finalize_node(state: JurisMindState) -> dict:
         unavailable = state.get("verification_unavailable", False)
         verified = bool(state.get("verification_passed")) and not unavailable
         critic_ok = (not use_critic) or bool(state.get("critic_passed", False))
-        status = "verified" if (verified and critic_ok) else "needs_review"
+        # Research gaps: a jurisdiction with no CASE LAW retrieved, or a memo that cites no case at all,
+        # cannot be called "verified" even if every citation it does contain checks out.
+        case_jurisdictions = {s.jurisdiction for s in sources if s.source_type == "case"}
+        gaps = [j for j in state.get("jurisdictions", []) if j not in case_jurisdictions]
+        case_labels = {s.label for s in sources if s.source_type == "case"}
+        draft_cites_case = (bool(set(extract_tags(state.get("draft", ""))) & case_labels)
+                            or any(c.kind in {"case", "url"} for c in state.get("citations", [])))
+        if not draft_cites_case:
+            new_warnings.append("The memo cites no case law, so no case citation could be verified.")
+        status = "verified" if (verified and critic_ok and not gaps and draft_cites_case) else "needs_review"
+        if gaps and verified:
+            new_warnings.append("Research is incomplete: no case law was retrieved for " + ", ".join(gaps) + ".")
         if not verified and not unavailable:
             new_warnings.append(
                 f"Citation verification still failed after {revisions} revision(s). See Appendix A; "

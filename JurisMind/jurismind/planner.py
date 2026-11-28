@@ -11,12 +11,14 @@ from __future__ import annotations
 from typing import Optional
 
 from jurismind.llm import LLMError
+from jurismind.relevance import clean_terms
 from jurismind.state import JurisMindState, ResearchTask
 from jurismind.textutil import shorten
 
 PLANNER_SYSTEM = """You are the supervising attorney on a legal due-diligence matter. Plan the research.
 Reply with ONLY a JSON object:
 {"sub_issues": ["up to 3 short, specific legal questions"],
+ "topic_terms": ["5 to 8 words or phrases, including synonyms and spelling variants, that ANY relevant court passage on this topic would contain, e.g. non-compete, noncompetition, covenant not to compete, restraint of trade"],
  "tasks": [{"jurisdiction": "<one allowed jurisdiction>", "focus": "<one sentence: the key statute, doctrine or test to research in that jurisdiction>"}]}
 Rules: exactly one task per allowed jurisdiction; do not add other jurisdictions; keep every string under 25 words."""
 
@@ -40,7 +42,9 @@ def parse_plan(data: Optional[dict], jurisdictions: list[str], issues_text: str)
     Guarantee: exactly one task per requested jurisdiction, in the requested order."""
     sub_issues: list[str] = []
     focus_by: dict[str, str] = {}
+    topic_terms: list[str] = []
     if isinstance(data, dict):
+        topic_terms = clean_terms(data.get("topic_terms"))
         raw = data.get("sub_issues")
         if isinstance(raw, list):
             sub_issues = [shorten(str(x), 160) for x in raw if str(x).strip()][:3]
@@ -54,7 +58,8 @@ def parse_plan(data: Optional[dict], jurisdictions: list[str], issues_text: str)
                     focus_by[j] = shorten(str(item.get("focus", "")), 200)
     if not sub_issues:
         sub_issues = [shorten(issues_text, 160)]
-    tasks = [ResearchTask(jurisdiction=j, issues=list(sub_issues), focus=focus_by.get(j, ""))
+    tasks = [ResearchTask(jurisdiction=j, issues=list(sub_issues), focus=focus_by.get(j, ""),
+                          anchors=list(topic_terms))
              for j in jurisdictions]
     return sub_issues, tasks
 
@@ -75,6 +80,8 @@ def make_planner_node(llm):
         sub_issues, tasks = parse_plan(data, jurisdictions, state.get("issues", ""))
         log = [f"Planner: {len(tasks)} research task(s) - " + ", ".join(t.jurisdiction for t in tasks) + note]
         log += [f"  sub-issue: {s}" for s in sub_issues]
+        terms = tasks[0].anchors if tasks else []
+        log.append("  topic terms (relevance gate): " + (", ".join(terms) if terms else "none - gate OFF"))
         return {"sub_issues": sub_issues, "tasks": tasks, "log": log}
 
     return planner_node
